@@ -395,6 +395,17 @@ bash scripts/eval_qwen3_math.sh
 
 The evaluator uses an OpenAI-compatible `/v1/chat/completions` endpoint and extracts final answers from `\boxed{...}` or common final-answer phrases.
 
+The standalone scorer keeps structured labels intact and reads nested LaTeX in the last `\boxed{...}`. It compares integers, decimals and simple fractions exactly. For symbolic expressions it compares normalized text, so algebraically equivalent rewrites can still differ. Prefer a final-answer column over free-form solutions. Worked solutions should end in a boxed answer.
+
+Recompute pass@N from saved prediction records without starting a model. Use a new output path to preserve the original run.
+
+```bash
+python3 eval/rescore_math.py eval_results/qwen3_math/math500.jsonl \
+  --out eval_results/qwen3_math/math500.rescored.jsonl
+```
+
+Each input line needs a `reference` and an array of `predictions` with the same sample count across all rows. Re-score every model in a comparison with the same scorer. Run the offline regression checks with `python3 -m unittest discover -s tests -p test_math_answer.py`.
+
 Qwen3 thinking-mode defaults:
 
 ```text

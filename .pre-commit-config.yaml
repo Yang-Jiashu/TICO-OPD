@@ -44,3 +44,12 @@ repos:
       - id: black
         name: Format code
         additional_dependencies: ['click==8.0.2']
+
+  - repo: local
+    hooks:
+      - id: standalone-math-tests
+        name: Standalone math scoring regression tests
+        language: system
+        entry: python3 -m unittest discover -s tests -p test_math_answer.py
+        files: '^(eval/.*\.py|tests/test_math_answer\.py|data/math/(aime24|aime25|math500)\.jsonl)$'
+        pass_filenames: false

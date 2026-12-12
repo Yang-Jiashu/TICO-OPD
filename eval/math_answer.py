@@ -1,86 +1,96 @@
+"""Small, deterministic scorer for standalone math evaluation."""
+
 import re
+from collections.abc import Sequence
 from fractions import Fraction
 
+FINAL_MARKER = re.compile(r"\b(?:final answer|answer is|therefore)\b(?:\s+is\b)?[\s,:]*", re.IGNORECASE)
+LATEX_FRACTION = re.compile(r"([+-]?)\\frac(?:\{([+-]?\d+)\}|(\d))(?:\{([+-]?\d+)\}|(\d))")
 
-BOXED_RE = re.compile(r"\\boxed\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
-NUMBER_RE = re.compile(r"[-+]?\d+(?:\.\d+)?(?:/\d+)?")
 
-
-def strip_solution_text(text: object) -> str:
-    if text is None:
+def _last_box(text: str) -> str | None:
+    """Return None if absent, or an empty answer for an incomplete final box."""
+    start = text.rfind(r"\boxed")
+    if start < 0:
+        return None
+    tail = text[start + len(r"\boxed") :].lstrip()
+    if not tail.startswith("{"):
         return ""
-    return str(text).strip()
+    depth = 1
+    escaped = False
+    for i, char in enumerate(tail[1:], 1):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return tail[1:i]
+    return ""
 
 
 def extract_answer(text: object) -> str:
-    """Extract a math final answer from common LLM output formats."""
-    s = strip_solution_text(text)
-    if not s:
-        return ""
-
-    boxed = BOXED_RE.findall(s)
-    if boxed:
-        return normalize_answer(boxed[-1])
-
-    if "\\frac" in s:
-        frac = re.findall(r"\\frac\{([-+]?\d+)\}\{([-+]?\d+)\}", s)
-        if frac:
-            num, den = frac[-1]
-            return normalize_answer(f"{num}/{den}")
-
-    lower = s.lower()
-    markers = ["final answer is", "answer is", "therefore", "so the answer is"]
-    for marker in markers:
-        idx = lower.rfind(marker)
-        if idx != -1:
-            tail = s[idx + len(marker) :]
-            nums = NUMBER_RE.findall(tail)
-            if nums:
-                return normalize_answer(nums[-1])
-
-    nums = NUMBER_RE.findall(s)
-    if nums:
-        return normalize_answer(nums[-1])
-    return normalize_answer(s)
+    """Extract the last explicit answer, keeping unboxed math expressions intact."""
+    s = "" if text is None else str(text).strip()
+    boxed = _last_box(s)
+    if boxed is not None:
+        return normalize_answer(boxed)
+    end = 0
+    for marker in FINAL_MARKER.finditer(s):
+        end = marker.end()
+    return normalize_answer(s[end:])
 
 
 def normalize_answer(text: object) -> str:
-    s = strip_solution_text(text)
-    s = s.replace("$", "")
-    s = s.replace(",", "")
-    s = s.replace("\\,", "")
-    s = s.replace("\\!", "")
-    s = s.replace("\\left", "")
-    s = s.replace("\\right", "")
-    s = s.strip()
-
-    if s.startswith("{") and s.endswith("}"):
-        s = s[1:-1].strip()
-    if s.endswith("."):
-        s = s[:-1].strip()
-
-    frac = re.fullmatch(r"\\frac\{([-+]?\d+)\}\{([-+]?\d+)\}", s)
-    if frac:
-        return str(Fraction(int(frac.group(1)), int(frac.group(2))))
-
+    """Canonicalize exact numeric answers and common LaTeX formatting."""
+    if text is None:
+        return ""
+    s = str(text).strip().removesuffix(".").strip()
+    for left, right in [("$$", "$$"), ("$", "$"), (r"\(", r"\)"), (r"\[", r"\]")]:
+        if s.startswith(left) and s.endswith(right):
+            s = s[len(left) : -len(right)].strip()
+            break
+    s = re.sub(r"\\(?:left|right)\b", "", s)
+    s = re.sub(r"\\[dt]frac", r"\\frac", s)
+    s = "".join(s.replace(r"\,", "").replace(r"\!", "").split())
+    if re.fullmatch(r"\{[^{}]*\}", s):
+        s = s[1:-1]
+    # Keep commas in tuples and lists. Remove only conventional thousands separators.
+    if re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", s):
+        s = s.replace(",", "")
+    frac = LATEX_FRACTION.fullmatch(s)
     try:
-        if "/" in s and re.fullmatch(r"[-+]?\d+/[-+]?\d+", s):
+        if frac:
+            sign, numerator, digit, denominator, unit = frac.groups()
+            ratio = Fraction(int(numerator or digit), int(denominator or unit))
+            return str(-ratio if sign == "-" else ratio)
+        if re.fullmatch(r"[+-]?\d+/[+-]?\d+", s):
+            num, den = s.split("/")
+            return str(Fraction(int(num), int(den)))
+        if re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", s):
             return str(Fraction(s))
-        if re.fullmatch(r"[-+]?\d+\.0+", s):
-            return str(int(float(s)))
-    except Exception:
-        pass
+    except (ValueError, ZeroDivisionError):
+        return ""
+    return s
 
-    return s.lower().replace(" ", "")
+
+def _reference_answer(reference: object) -> str:
+    # Some datasets store worked solutions ending in a box. Structured labels
+    # already contain the answer and must never go through prose extraction.
+    boxed = _last_box(str(reference))
+    return normalize_answer(reference if boxed is None else boxed)
 
 
 def is_correct(prediction: object, reference: object) -> bool:
-    pred = extract_answer(prediction)
-    ref = extract_answer(reference)
-    if pred == ref:
-        return True
+    return score_predictions([prediction], reference)["pass_at_n"]
 
-    try:
-        return Fraction(pred) == Fraction(ref)
-    except Exception:
-        return False
+
+def score_predictions(samples: Sequence[object], reference: object) -> dict:
+    """Use identical scoring for live inference and offline replays."""
+    ref = _reference_answer(reference)
+    extracted = [extract_answer(s) for s in samples]
+    correct = [bool(ref) and answer == ref for answer in extracted]
+    return {"extracted": extracted, "correct": correct, "pass_at_n": any(correct)}
