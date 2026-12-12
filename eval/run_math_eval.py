@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from math_answer import extract_answer, is_correct
+from math_answer import score_predictions
 
 
 DEFAULT_PROMPT = """Solve the problem. Reason carefully, and put the final answer in \\boxed{{}}.
@@ -128,6 +128,8 @@ def main() -> int:
     parser.add_argument("--retries", type=int, default=3)
     args = parser.parse_args()
 
+    if args.n_samples < 1:
+        parser.error("--n-samples must be positive")
     rows = load_rows(args)
     if args.limit > 0:
         rows = rows[: args.limit]
@@ -146,22 +148,16 @@ def main() -> int:
             problem = row[input_key]
             reference = row[answer_key]
             prompt = args.prompt_template.format(problem=problem)
-            samples = []
-            sample_correct = []
-            for _ in range(args.n_samples):
-                text = chat_completion(args, prompt)
-                samples.append(text)
-                sample_correct.append(is_correct(text, reference))
+            samples = [chat_completion(args, prompt) for _ in range(args.n_samples)]
+            scores = score_predictions(samples, reference)
             total += 1
-            correct_any += int(any(sample_correct))
+            correct_any += int(scores["pass_at_n"])
             record = {
                 "idx": idx,
                 "problem": problem,
                 "reference": reference,
                 "predictions": samples,
-                "extracted": [extract_answer(x) for x in samples],
-                "correct": sample_correct,
-                "pass_at_n": bool(any(sample_correct)),
+                **scores,
             }
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             print(f"[{idx + 1}/{len(rows)}] pass={record['pass_at_n']} acc={correct_any / total:.4f}")
