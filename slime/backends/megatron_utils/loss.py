@@ -671,7 +671,9 @@ def apply_compression_opd_to_advantages(
         delta = eos_bonus - penalty
         if mpu.get_context_parallel_world_size() > 1:
             delta = slice_log_prob_with_cp(delta, total_len, response_len, args.qkv_format, max_seq_len)
-            local_importance = slice_log_prob_with_cp(importance, total_len, response_len, args.qkv_format, max_seq_len)
+            local_importance = slice_log_prob_with_cp(
+                importance, total_len, response_len, args.qkv_format, max_seq_len
+            )
             local_penalty = slice_log_prob_with_cp(penalty, total_len, response_len, args.qkv_format, max_seq_len)
             local_zone = slice_log_prob_with_cp(
                 valid_zone.to(importance.dtype), total_len, response_len, args.qkv_format, max_seq_len
@@ -1046,8 +1048,7 @@ def policy_loss_function(
         old_log_probs_list = old_log_probs
         log_probs_list = log_probs
         ppo_kl_list = [
-            old_log_prob - log_prob
-            for old_log_prob, log_prob in zip(old_log_probs_list, log_probs_list, strict=False)
+            old_log_prob - log_prob for old_log_prob, log_prob in zip(old_log_probs_list, log_probs_list, strict=False)
         ]
         old_log_probs = torch.cat(old_log_probs_list, dim=0)
         log_probs = torch.cat(log_probs_list, dim=0)
@@ -1243,7 +1244,9 @@ def policy_loss_function(
 
     if batch.get("compression_low_importance") is not None:
         compression_low_importance = torch.cat(batch["compression_low_importance"], dim=0)
-        reported_loss["compression_low_importance_ratio"] = sum_of_sample_mean(compression_low_importance).clone().detach()
+        reported_loss["compression_low_importance_ratio"] = (
+            sum_of_sample_mean(compression_low_importance).clone().detach()
+        )
 
     if batch.get("compression_eos_bonus") is not None:
         compression_eos_bonus = torch.cat(batch["compression_eos_bonus"], dim=0)

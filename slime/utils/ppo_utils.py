@@ -328,7 +328,9 @@ def compute_future_kl_policy_loss(
 
         negative_approx_kl = torch.clamp(-full_ppo_kl, min=-20.0, max=20.0)
         full_ratio = negative_approx_kl.exp()
-        threshold = torch.log(torch.as_tensor(eps_clip_c, dtype=negative_approx_kl.dtype, device=negative_approx_kl.device))
+        threshold = torch.log(
+            torch.as_tensor(eps_clip_c, dtype=negative_approx_kl.dtype, device=negative_approx_kl.device)
+        )
         participation_mask = (negative_approx_kl <= threshold) & loss_mask.bool()
         future_kl = _discounted_future_sum(
             negative_approx_kl * participation_mask.to(negative_approx_kl.dtype),

@@ -2,8 +2,7 @@ import logging
 
 import wandb
 
-from . import wandb_utils
-from . import swanlab_utils
+from . import swanlab_utils, wandb_utils
 from .tensorboard_utils import _TensorboardAdapter
 
 _LOGGER_CONFIGURED = False

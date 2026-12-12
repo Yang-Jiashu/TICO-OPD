@@ -1218,11 +1218,7 @@ def _compute_tico_metrics(samples):
     ]
     log_dict = {}
     for key in metric_keys:
-        values = [
-            sample.metadata[key]
-            for sample in samples
-            if sample.metadata is not None and key in sample.metadata
-        ]
+        values = [sample.metadata[key] for sample in samples if sample.metadata is not None and key in sample.metadata]
         if values:
             log_dict[f"tico/{key}"] = float(np.mean(values))
     return log_dict

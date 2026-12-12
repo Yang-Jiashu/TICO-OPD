@@ -1885,27 +1885,23 @@ def slime_validate_args(args):
         if args.eps_clip_c is None:
             args.eps_clip_c = 3.0
     if args.use_compression_opd:
-        assert args.compression_length_budget == -1 or args.compression_length_budget > 0, (
-            "`--compression-length-budget` must be -1 or positive."
-        )
+        assert (
+            args.compression_length_budget == -1 or args.compression_length_budget > 0
+        ), "`--compression-length-budget` must be -1 or positive."
         assert args.compression_length_budget_ratio >= 0, "`--compression-length-budget-ratio` must be non-negative."
         assert args.compression_advantage_coef >= 0, "`--compression-advantage-coef` must be non-negative."
         assert args.compression_eos_coef >= 0, "`--compression-eos-coef` must be non-negative."
         assert args.compression_reward_coef >= 0, "`--compression-reward-coef` must be non-negative."
-        assert 0 <= args.compression_coverage_threshold <= 1, (
-            "`--compression-coverage-threshold` must be in [0, 1]."
-        )
+        assert 0 <= args.compression_coverage_threshold <= 1, "`--compression-coverage-threshold` must be in [0, 1]."
         assert args.compression_min_response_len >= 0, "`--compression-min-response-len` must be non-negative."
         assert args.compression_importance_decay_rate > 0, "`--compression-importance-decay-rate` must be positive."
-        assert args.compression_importance_window == -1 or args.compression_importance_window > 0, (
-            "`--compression-importance-window` must be -1 or positive."
-        )
-        assert args.compression_importance_temperature > 0, (
-            "`--compression-importance-temperature` must be positive."
-        )
-        assert 0 <= args.compression_low_importance_threshold <= 1, (
-            "`--compression-low-importance-threshold` must be in [0, 1]."
-        )
+        assert (
+            args.compression_importance_window == -1 or args.compression_importance_window > 0
+        ), "`--compression-importance-window` must be -1 or positive."
+        assert args.compression_importance_temperature > 0, "`--compression-importance-temperature` must be positive."
+        assert (
+            0 <= args.compression_low_importance_threshold <= 1
+        ), "`--compression-low-importance-threshold` must be in [0, 1]."
 
     if args.eval_reward_key is None:
         args.eval_reward_key = args.reward_key

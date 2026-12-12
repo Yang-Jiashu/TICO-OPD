@@ -98,7 +98,7 @@ def chat_completion(args, prompt: str) -> str:
             with urllib.request.urlopen(req, timeout=args.timeout) as resp:
                 body = json.loads(resp.read().decode())
                 return body["choices"][0]["message"]["content"]
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
             if attempt + 1 == args.retries:
                 raise
             time.sleep(1 + attempt * 2)

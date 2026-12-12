@@ -75,8 +75,7 @@ def post_process_rewards(args, samples: list[Sample], **kwargs):
         if sample.loss_mask is None:
             sample.loss_mask = [1] * sample.response_length
         sample.loss_mask = [
-            int(mask) * int(valid)
-            for mask, valid in zip(sample.loss_mask, t_log_prob_mask.tolist(), strict=False)
+            int(mask) * int(valid) for mask, valid in zip(sample.loss_mask, t_log_prob_mask.tolist(), strict=False)
         ]
         sample.teacher_log_probs = t_log_probs
 
@@ -122,7 +121,9 @@ def post_process_rewards(args, samples: list[Sample], **kwargs):
 
             reward_coef = getattr(args, "compression_reward_coef", 0.0)
             if reward_coef != 0.0 and sample.response_length > 0:
-                compression_penalties[idx] = reward_coef * low_importance_compressible.float().sum().item() / sample.response_length
+                compression_penalties[idx] = (
+                    reward_coef * low_importance_compressible.float().sum().item() / sample.response_length
+                )
 
             if getattr(args, "compression_mask_low_importance_tokens", False):
                 sample.loss_mask = [
@@ -131,8 +132,12 @@ def post_process_rewards(args, samples: list[Sample], **kwargs):
                 ]
 
             sample.metadata = sample.metadata or {}
-            sample.metadata["compression_importance_mean"] = float((importance * loss_mask).sum() / torch.clamp_min(loss_mask.sum(), 1.0))
-            sample.metadata["compression_low_importance_tokens"] = int(low_importance_compressible.float().sum().item())
+            sample.metadata["compression_importance_mean"] = float(
+                (importance * loss_mask).sum() / torch.clamp_min(loss_mask.sum(), 1.0)
+            )
+            sample.metadata["compression_low_importance_tokens"] = int(
+                low_importance_compressible.float().sum().item()
+            )
             sample.metadata["compression_low_importance_ratio"] = float(
                 low_importance_compressible.float().sum() / torch.clamp_min(loss_mask.sum(), 1.0)
             )
@@ -141,7 +146,9 @@ def post_process_rewards(args, samples: list[Sample], **kwargs):
             )
             sample.metadata["compression_budget"] = int(budget)
             sample.metadata["compression_coverage_final"] = float(coverage[-1]) if coverage.numel() else 0.0
-            sample.metadata["teacher_logprob_mean"] = float((t_log_probs * loss_mask).sum() / torch.clamp_min(loss_mask.sum(), 1.0))
+            sample.metadata["teacher_logprob_mean"] = float(
+                (t_log_probs * loss_mask).sum() / torch.clamp_min(loss_mask.sum(), 1.0)
+            )
             sample.metadata["opd_valid_token_ratio"] = float(loss_mask.sum() / max(sample.response_length, 1))
 
     # Return scalar rewards for GRPO/PPO advantage estimator
